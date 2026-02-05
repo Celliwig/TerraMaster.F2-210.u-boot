@@ -347,6 +347,13 @@ config WDT_QCOM
 	  Select this to enable Qualcomm watchdog timer, which can be found on
 	  some Qualcomm chips.
 
+config WDT_REALTEK
+	bool "Realtek watchdog timer support"
+	depends on WDT && ARCH_REALTEK
+	select CLK
+	help
+	  Enables Realtek SoC watchdog timer support.
+
 config WDT_RENESAS
 	bool "Renesas watchdog timer support"
 	depends on WDT && R8A779F0
