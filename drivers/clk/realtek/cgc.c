@@ -38,7 +38,6 @@ static int rtk_clk_of_xlate(struct clk *clk, struct ofnode_phandle_args *args)
 	}
 
 	pr_debug("%s: clk->id: %ld -> %ld\n", __func__, args->args[0], clk->id);
-printf("%s: clk->id: %ld -> %ld\n", __func__, args->args[0], clk->id);
 
 	return 0;
 }
