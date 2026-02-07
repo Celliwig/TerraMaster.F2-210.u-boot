@@ -1,0 +1,7 @@
+config CLK_REALTEK
+        bool "Realtek clock drivers"
+        depends on CLK && ARCH_REALTEK
+        help
+          Enable support for clock managemet unit present in Realtek SoCs.
+
+
