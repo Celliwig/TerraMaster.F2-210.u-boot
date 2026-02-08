@@ -2,7 +2,10 @@
 // (C) 2026 Celliwig <celliwig@nym.hush.com>
 //
 
-enum {
+#ifndef _RTK_CHIP_H
+#define _RTK_CHIP_H
+
+enum rtd_chip_id {
 	RTK1198_CPU_ID,
 	RTK1294_CPU_ID,
 	RTK1295_CPU_ID,
@@ -11,7 +14,7 @@ enum {
 	RTK1395_CPU_ID,
 };
 
-enum{
+enum rtd_chip_revision {
 	RTK_CHIPREV_A00,
 	RTK_CHIPREV_A01,
 	RTK_CHIPREV_B00,
@@ -36,5 +39,7 @@ enum{
 
 
 /* Function definitions */
-static inline int get_cpu_id(void);
-static inline u32 get_rtd129x_cpu_revision(void);
+enum rtd_chip_id get_rtk_chip_id(void);
+enum rtd_chip_revision get_rtk_chip_revision(void);
+
+#endif

@@ -8,7 +8,7 @@
 /* RTK129x support */
 #if CONFIG_IS_ENABLED(SOC_RTK129X)
 
-static inline int get_cpu_id(void) {
+enum rtd_chip_id get_rtk_chip_id(void) {
 	int cpu_id = RTK1295_CPU_ID;
 
 	if ((readl((volatile u32*)(EFUSE_ADDR)) & RTK129x_CPU_MASK) == RTK1294_CPU_ID) {
@@ -23,7 +23,7 @@ static inline int get_cpu_id(void) {
 }
 
 
-static inline u32 get_rtd129x_cpu_revision(void) {
+enum rtd_chip_revision get_rtk_chip_revision(void) {
 	int val = readl(SB2_BASE_ADDR + CHIP_REV);
 
 	switch (val) {
