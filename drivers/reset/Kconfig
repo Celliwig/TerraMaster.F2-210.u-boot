@@ -205,6 +205,12 @@ config RESET_RASPBERRYPI
 	  interfacing with RPi4's co-processor and model these firmware
 	  initialization routines as reset lines.
 
+config RESET_REALTEK
+	bool "Reset controller driver for Realtek SoCs"
+	depends on DM_RESET && ARCH_REALTEK
+	help
+	  Support for reset controller on Realtek SoCs.
+
 config RESET_SCMI
 	bool "Enable SCMI reset domain driver"
 	select SCMI_FIRMWARE
