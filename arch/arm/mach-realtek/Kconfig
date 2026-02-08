@@ -18,6 +18,15 @@ endchoice
 
 if TARGET_REALTEK_ARM_64BIT
 
+choice
+	prompt "Realtek based SoC select"
+	default SOC_RTK129X
+
+config SOC_RTK129X
+	bool "Realtek RTK129x & RTK1198 SoC Family Support"
+
+endchoice
+
 config SYS_BOARD
 	default "tm-f2-f210"
 
