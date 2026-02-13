@@ -391,6 +391,12 @@ config RZA1_GPIO
 	help
 	  This driver supports the GPIO banks on Renesas RZ/A1 R7S72100 SoCs.
 
+config REALTEK_GPIO
+	bool "Realtek GPIO driver"
+	depends on DM_GPIO && ARCH_REALTEK
+	help
+	  Support GPIO access on Realtek SoCs.
+
 config ROCKCHIP_GPIO
 	bool "Rockchip GPIO driver"
 	depends on DM_GPIO && ARCH_ROCKCHIP
