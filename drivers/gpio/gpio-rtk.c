@@ -224,14 +224,13 @@ static int rtk_gpio_get_flags(struct udevice *dev, unsigned int offset, ulong *f
 
 static int rtk_gpio_xlate(struct udevice *dev, struct gpio_desc *desc, struct ofnode_phandle_args *args)
 {
-	printf("%s: start\n", __func__);
+	desc->offset = args->args[0];
 
-//	desc->offset = args->args[0];
-//
 //	if (args->args[1] & GPIO_ACTIVE_LOW)
 //		desc->flags = GPIOD_ACTIVE_LOW;
 //	else
 //		desc->flags = 0;
+
 	return 0;
 }
 
