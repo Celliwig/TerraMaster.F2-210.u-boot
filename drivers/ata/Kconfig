@@ -67,6 +67,13 @@ config DWC_AHSATA
 	  Enable this driver to support the DWC AHSATA SATA controller found
 	  in i.MX5 and i.MX6 SoCs.
 
+config DWC_AHSATA_QUIRK_NOCLK
+	bool "Enable DWC AHSATA driver quirk (no clock timer)"
+	select DWC_AHSATA
+	help
+	  Enable this driver quirk to disable the DWC AHSATA SATA controller
+	  timer.
+
 config DWC_AHSATA_AHCI
 	bool "Enable DWC AHSATA AHCI driver support"
 	depends on DWC_AHSATA

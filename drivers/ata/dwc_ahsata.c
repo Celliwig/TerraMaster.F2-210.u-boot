@@ -17,6 +17,7 @@
 #include <malloc.h>
 #include <memalign.h>
 #include <part.h>
+#include <reset.h>
 #include <sata.h>
 #include <asm/cache.h>
 #include <asm/io.h>
@@ -89,6 +90,11 @@ struct sata_host_regs {
 
 #define writel_with_flush(a, b)	do { writel(a, b); readl(b); } while (0)
 
+/* Dummy function to initialise controller */
+__weak int dwc_ahsata_init_extented(struct udevice *dev) {
+	return 0;
+}
+
 static inline void __iomem *ahci_port_base(void __iomem *base, u32 port)
 {
 	return base + 0x100 + (port * 0x80);
@@ -142,8 +148,10 @@ static int ahci_host_init(struct ahci_uc_priv *uc_priv, int clk)
 		return -1;
 	}
 
+#if !IS_ENABLED(CONFIG_DWC_AHSATA_QUIRK_NOCLK)
 	/* Set timer 1ms */
 	writel(clk / 1000, &host_mmio->timer1ms);
+#endif
 
 	ahci_setup_oobr(uc_priv, 0);
 
@@ -163,6 +171,7 @@ static int ahci_host_init(struct ahci_uc_priv *uc_priv, int clk)
 
 	/* Determine how many command slots the HBA supports */
 	uc_priv->n_ports = (uc_priv->cap & SATA_HOST_CAP_NP_MASK) + 1;
+	uc_priv->n_ports = 1;
 
 	debug("cap 0x%x  port_map 0x%x  n_ports %d\n",
 		uc_priv->cap, uc_priv->port_map, uc_priv->n_ports);
@@ -446,7 +455,7 @@ static int ahci_port_start(struct ahci_uc_priv *uc_priv, u8 port)
 	phys_addr_t dma_addr;
 	u32 port_status;
 	void *mem;
-	int timeout = 10000000;
+	int timeout = 100;
 
 	debug("Enter start port: %d\n", port);
 	port_status = readl(&port_mmio->ssts);
@@ -504,7 +513,15 @@ static int ahci_port_start(struct ahci_uc_priv *uc_priv, u8 port)
 	while ((readl(&port_mmio->tfd) & (SATA_PORT_TFD_STS_ERR |
 		SATA_PORT_TFD_STS_DRQ | SATA_PORT_TFD_STS_BSY))
 		&& --timeout)
-		;
+	{
+		/* Check if controller ready */
+		if ( readl(&(port_mmio->tfd)) & (SATA_PORT_TFD_STS_ERR | SATA_PORT_TFD_STS_DRQ | SATA_PORT_TFD_STS_BSY) ) {
+			debug("%s: Wait device ready... [%d]\n", __func__, timeout);
+			mdelay(1000);					// wait for 1 second
+		} else {
+			break;
+		}
+	}
 	if (timeout <= 0) {
 		debug("Device not ready for BSY, DRQ and"
 			"ERR in TFD!\n");
@@ -918,8 +935,13 @@ int dwc_ahsata_probe(struct udevice *dev)
 	struct ahci_uc_priv *uc_priv = dev_get_uclass_priv(dev);
 	struct clk_bulk clk_bulk __maybe_unused;
 	struct clk clk __maybe_unused;
-	int sataclk;
+	int sataclk = 0;
 	int ret;
+
+	if (dwc_ahsata_init_extented(dev)) {
+		debug("%s: failed to complete extended initialisation\n", __func__);
+		return -EINVAL;
+	}
 
 #if IS_ENABLED(CONFIG_MX6)
 	setup_sata();
@@ -935,11 +957,13 @@ int dwc_ahsata_probe(struct udevice *dev)
 	if (ret)
 		return ret;
 
-	ret	= clk_get_by_name(dev, "sata", &clk);
+#if !IS_ENABLED(CONFIG_DWC_AHSATA_QUIRK_NOCLK)
+	ret = clk_get_by_name(dev, "sata", &clk);
 	if (ret)
 		return ret;
 
 	sataclk = clk_get_rate(&clk);
+#endif
 #endif
 	if (IS_ERR_VALUE(sataclk)) {
 		log_err("Unable to get SATA clock rate\n");
@@ -1002,6 +1026,7 @@ static const struct udevice_id dwc_ahsata_ahci_ids[] = {
 	{ .compatible = "fsl,imx53-ahci" },
 	{ .compatible = "fsl,imx6q-ahci" },
 	{ .compatible = "fsl,imx6qp-ahci" },
+	{ .compatible = "Realtek,ahci-sata" },
 	{ }
 };
 
