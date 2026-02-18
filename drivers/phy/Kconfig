@@ -314,6 +314,12 @@ config PHY_IMX8M_PCIE
 
 	  This PHY is found on i.MX8M devices supporting PCIe.
 
+config PHY_REALTEK_SOC
+	tristate "Realtek PHY driver"
+	depends on PHY && ARCH_REALTEK
+	help
+	  Enable this to support Realtek PHY that is part of Realtek SoCs
+
 config PHY_XILINX_ZYNQMP
 	tristate "Xilinx ZynqMP PHY driver"
 	depends on PHY && ARCH_ZYNQMP
