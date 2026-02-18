@@ -12,6 +12,7 @@ enum rtd_chip_id {
 	RTK1296_CPU_ID,
 	RTK1355_CPU_ID,
 	RTK1395_CPU_ID,
+	RTD1619_CPU_ID,
 };
 
 enum rtd_chip_revision {
@@ -39,6 +40,7 @@ enum rtd_chip_revision {
 
 
 /* Function definitions */
+bool is_chip_rtk129x(enum rtd_chip_id chip_id);
 enum rtd_chip_id get_rtk_chip_id(void);
 enum rtd_chip_revision get_rtk_chip_revision(void);
 

@@ -5,6 +5,19 @@
 #include <asm/io.h>
 #include <rtk/rtk_chip.h>
 
+
+bool is_chip_rtk129x(enum rtd_chip_id chip_id) {
+	switch (chip_id) {
+	case RTK1294_CPU_ID:
+	case RTK1295_CPU_ID:
+	case RTK1296_CPU_ID:
+		return true;
+	default:
+		return false;
+	}
+}
+
+
 /* RTK129x support */
 #if CONFIG_IS_ENABLED(SOC_RTK129X)
 
