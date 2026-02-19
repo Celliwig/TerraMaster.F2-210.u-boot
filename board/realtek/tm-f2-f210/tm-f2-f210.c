@@ -6,17 +6,110 @@
 #include <config.h>
 #include <cpu_func.h>
 #include <dm.h>
+#include <dm/ofnode_graph.h>
 #include <efi.h>
 #include <efi_loader.h>
 #include <fdtdec.h>
+#include <generic-phy.h>
 #include <init.h>
 #include <log.h>
+#include <reset.h>
 #include <usb.h>
 #include <virtio_types.h>
 #include <virtio.h>
+#include <asm-generic/gpio.h>
 
+#include <linux/delay.h>
 #include <linux/kernel.h>
 #include <linux/sizes.h>
+
+#define RTK_SATA_PWRON_DELAY	100
+
+
+/* SATA controller initialisation routine */
+int dwc_ahsata_init_extented(struct udevice *dev) {
+	struct reset_ctl_bulk *rst_bulk;
+	struct gpio_desc sata_pwr;
+	ofnode subnode;
+
+	/* Get resets associated with controller */
+	//rst_bulk = devm_reset_bulk_get(dev);
+	//if (!IS_ERR(rst_bulk)) {
+	//debug("%s: resetting controller...\n", __func__);
+	//	reset_assert_bulk(rst_bulk);
+	//	reset_deassert_bulk(rst_bulk);
+	//} else {
+	//	debug("%s: failed to get reset: %d\n", __func__, rst_bulk);
+	//}
+
+	/* Initialise controller subnodes */
+	debug("%s: initialising controller\n", __func__);
+	ofnode_for_each_subnode(subnode, dev_ofnode(dev)) {
+		debug("%s:	getting SATA power GPIO...\n", __func__);
+		if (gpio_request_by_name_nodev(subnode, "gpios", 0, &sata_pwr, GPIOD_IS_OUT)) {
+			pr_err("%s: failed to get SATA power GPIO\n", __func__);
+			return -EINVAL;
+		}
+		debug("%s:	found GPIO offset: %p := %u\n", __func__, sata_pwr.dev, sata_pwr.offset);
+		/* Power on SATA ports */
+		if (dm_gpio_set_value(&sata_pwr, 1)) {
+			pr_err("%s: failed to power on SATA port\n", __func__);
+			return -EINVAL;
+		}
+		mdelay(RTK_SATA_PWRON_DELAY);
+
+		debug("%s:	resetting controller subnode...\n", __func__);
+		rst_bulk = devm_reset_bulk_get_by_node(dev, subnode);
+		if (!IS_ERR(rst_bulk)) {
+			reset_assert_bulk(rst_bulk);
+			reset_deassert_bulk(rst_bulk);
+		} else {
+			debug("%s: failed to get reset\n", __func__);
+			return -ENODEV;
+		}
+	}
+
+        return 0;
+}
+
+/* SATA PHYs initialisation routine */
+int dwc_ahsata_init_port(struct udevice *dev, u32 index) {
+	struct phy phy;
+	ofnode subnode;
+	int reg, ret;
+
+	/* Initialise controller PHY */
+	ofnode_for_each_subnode(subnode, dev_ofnode(dev)) {
+		ret = ofnode_read_u32(subnode, "reg", &reg);
+		if (!ret) {
+			if (reg != index) {
+				continue;
+			} else {
+				debug("%s: found PHY[%u]\n", __func__, index);
+				ret = generic_phy_get_by_index_nodev(subnode, 0, &phy);
+				if (!ret) {
+					debug("%s: initialise PHY[%u]\n", __func__, index);
+					ret = generic_phy_init(&phy);
+					if (ret) {
+						pr_err("%s: failed to initialise PHY\n", __func__);
+						return ret;
+					}
+				} else if (ret != -ENOENT) {
+					pr_err("%s: could not find PHY (err %d)\n", __func__, ret);
+					return -ENODEV;
+				}
+
+				break;
+			}
+		} else {
+			pr_err("%s: failed to find port 'reg' property\n", __func__);
+			return -ENODEV;
+		}
+	}
+
+        return 0;
+}
+
 
 /* GUIDs for capsule updatable firmware images */
 //#define QEMU_ARM_UBOOT_IMAGE_GUID \
