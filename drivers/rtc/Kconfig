@@ -170,6 +170,12 @@ config RTC_PCF8563
 config RTC_PT7C4338
 	bool "Enable Pericom Technology PT7C4338 RTC driver"
 
+config RTC_REALTEK
+	bool "Enable Realtek RTC driver"
+	depends on DM_RTC && ARCH_REALTEK
+	help
+	  Provides support for the Realtek RTC found in RTK129x SoCs
+
 config RTC_RV3028
 	bool "Enable RV3028 driver"
 	depends on DM_RTC
