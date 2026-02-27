@@ -69,6 +69,12 @@ config RNG_STM32
 	help
 	  Enable STM32 rng driver.
 
+config RNG_REALTEK
+	bool "Enable random number generator for realtek crypto rng"
+	depends on ARCH_REALTEK && DM_RNG
+	help
+	  Enable random number generator for realtek.
+
 config RNG_ROCKCHIP
 	bool "Enable random number generator for rockchip crypto rng"
 	depends on ARCH_ROCKCHIP && DM_RNG
