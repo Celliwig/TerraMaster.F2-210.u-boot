@@ -41,6 +41,8 @@ enum rtd_chip_revision {
 
 /* Function definitions */
 bool is_chip_rtk129x(enum rtd_chip_id chip_id);
+bool is_chip_rtk139x(enum rtd_chip_id chip_id);
+bool is_chip_rtk16xx(enum rtd_chip_id chip_id);
 enum rtd_chip_id get_rtk_chip_id(void);
 enum rtd_chip_revision get_rtk_chip_revision(void);
 

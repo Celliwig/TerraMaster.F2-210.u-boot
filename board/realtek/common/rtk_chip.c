@@ -18,6 +18,27 @@ bool is_chip_rtk129x(enum rtd_chip_id chip_id) {
 }
 
 
+bool is_chip_rtk139x(enum rtd_chip_id chip_id) {
+	switch (chip_id) {
+	case RTK1355_CPU_ID:
+	case RTK1395_CPU_ID:
+		return true;
+	default:
+		return false;
+	}
+}
+
+
+bool is_chip_rtk16xx(enum rtd_chip_id chip_id) {
+	switch (chip_id) {
+	case RTD1619_CPU_ID:
+		return true;
+	default:
+		return false;
+	}
+}
+
+
 /* RTK129x support */
 #if CONFIG_IS_ENABLED(SOC_RTK129X)
 
