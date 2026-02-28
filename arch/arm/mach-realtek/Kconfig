@@ -28,10 +28,10 @@ config SOC_RTK129X
 endchoice
 
 config SYS_BOARD
-	default "tm-f2-f210"
+	default "tm-f2-210"
 
 config SYS_CONFIG_NAME
-	default "tm-f2-f210"
+	default "tm-f2-210"
 
 config SYS_SOC
 	default "rtd1296"

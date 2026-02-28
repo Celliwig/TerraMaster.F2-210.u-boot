@@ -16,7 +16,7 @@ config BOARD_SPECIFIC_OPTIONS # dummy
 
 config PRE_CON_BUF_ADDR
 	hex
-	default 0x40100000
+	default 0x00100000
 
 endif
 
