@@ -118,7 +118,11 @@ static int dwc3_generic_probe(struct udevice *dev,
 		reset_deassert_bulk(&glue->resets);
 
 	priv->base = map_physmem(plat->base, DWC3_OTG_REGS_END, MAP_NOCACHE);
+#ifdef CONFIG_USB_DWC3_GENERIC_REGS_START_ALT
+	dwc3->regs = priv->base + CONFIG_USB_DWC3_GENERIC_REGS_START_ALT;
+#else
 	dwc3->regs = priv->base + DWC3_GLOBALS_REGS_START;
+#endif
 
 	rc =  dwc3_init(dwc3);
 	if (rc) {
