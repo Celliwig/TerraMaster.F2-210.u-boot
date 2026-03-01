@@ -1115,21 +1115,14 @@ config ARCH_REALTEK
 	select DM
 	select DM_SERIAL
 	select OF_CONTROL
-	select PL01X_SERIAL
 	imply CMD_DM
 	imply DM_RNG
 	imply DM_RTC
-	imply RTC_PL031
 	imply OF_HAS_PRIOR_STAGE if !TARGET_QEMU_ARM_SBSA
-	imply VIDEO
-	imply VIDEO_BOCHS
 	imply SYS_WHITE_ON_BLACK
 	imply SYS_CONSOLE_IS_IN_ENV
 	imply PRE_CONSOLE_BUFFER
 	imply USB
-	imply USB_XHCI_HCD
-	imply USB_XHCI_PCI
-	imply USB_KEYBOARD
 	imply CMD_USB
 	imply POSITION_INDEPENDENT
 
