@@ -276,6 +276,13 @@ config USB_EHCI_PCI
 	help
 	  Enables support for the PCI-based EHCI controller.
 
+config USB_EHCI_REALTEK
+	bool "Support for Realtek SoC EHCI USB controller"
+	depends on ARCH_REALTEK
+	default y
+	---help---
+	  Enable support for Realtek SoC EHCI USB controller
+
 config USB_EHCI_TEGRA
 	bool "Support for NVIDIA Tegra on-chip EHCI USB controller"
 	depends on ARCH_TEGRA
