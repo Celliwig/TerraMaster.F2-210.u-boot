@@ -90,8 +90,13 @@ struct sata_host_regs {
 
 #define writel_with_flush(a, b)	do { writel(a, b); readl(b); } while (0)
 
-/* Dummy function to initialise controller */
+/* Dummy function to provide additional controller initialisation */
 __weak int dwc_ahsata_init_extented(struct udevice *dev) {
+	return 0;
+}
+
+/* Dummy function to initialise PHYs */
+__weak int dwc_ahsata_init_port(struct udevice *dev, u32 index) {
 	return 0;
 }
 
@@ -210,9 +215,15 @@ static int ahci_host_init(struct ahci_uc_priv *uc_priv, int clk)
 				;
 
 			if (timeout <= 0) {
-				debug("port reset failed (0x%x)\n", tmp);
+				pr_err("%s: port reset failed (0x%x)\n", __func__, tmp);
 				return -1;
 			}
+		}
+
+		/* Initialise port */
+		if (dwc_ahsata_init_port(uc_priv->dev, i)) {
+			pr_err("%s: failed to initialise port\n", __func__);
+			return -EINVAL;
 		}
 
 		/* Spin-up device */
@@ -225,7 +236,7 @@ static int ahci_host_init(struct ahci_uc_priv *uc_priv, int clk)
 			&& --timeout)
 			;
 		if (timeout <= 0) {
-			debug("Spin-Up can't finish!\n");
+			pr_err("%s: spin-Up can't finish!\n", __func__);
 			return -1;
 		}
 
@@ -243,7 +254,7 @@ static int ahci_host_init(struct ahci_uc_priv *uc_priv, int clk)
 			&& --timeout)
 			;
 		if (timeout <= 0) {
-			debug("Can't find DIAG_X set!\n");
+			pr_err("%s: can't find DIAG_X set!\n", __func__);
 			return -1;
 		}
 
@@ -268,6 +279,8 @@ static int ahci_host_init(struct ahci_uc_priv *uc_priv, int clk)
 		/* set irq mask (enables interrupts) */
 		writel(DEF_PORT_IRQ, &port_mmio->ie);
 
+		/* Added delay to make initialisation more reliable */
+		udelay(500);
 		/* register linkup ports */
 		tmp = readl(&port_mmio->ssts);
 		debug("Port %d status: 0x%x\n", i, tmp);
@@ -523,7 +536,7 @@ static int ahci_port_start(struct ahci_uc_priv *uc_priv, u8 port)
 		}
 	}
 	if (timeout <= 0) {
-		debug("Device not ready for BSY, DRQ and"
+		pr_err("Device not ready for BSY, DRQ and"
 			"ERR in TFD!\n");
 		return -1;
 	}
@@ -969,6 +982,7 @@ int dwc_ahsata_probe(struct udevice *dev)
 		log_err("Unable to get SATA clock rate\n");
 		return -EINVAL;
 	}
+	uc_priv->dev = dev;
 	uc_priv->host_flags = ATA_FLAG_SATA | ATA_FLAG_NO_LEGACY |
 			ATA_FLAG_MMIO | ATA_FLAG_PIO_DMA | ATA_FLAG_NO_ATAPI;
 	uc_priv->mmio_base = dev_read_addr_ptr(dev);
