@@ -374,6 +374,7 @@ static int ahci_fill_sg(struct ahci_uc_priv *uc_priv, u8 port,
 					: (max_bytes - 1)));
 		ahci_sg++;
 		buf_len -= max_bytes;
+		pa += max_bytes;
 	}
 
 	return sg_count;
