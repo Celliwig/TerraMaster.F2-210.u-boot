@@ -83,6 +83,7 @@ extern char _image_binary_end[];
  * as __text_start
  */
 extern void _start(void);
+extern void _start_secondary_cpus(void);
 
 #ifndef USE_HOSTCC
 #if CONFIG_IS_ENABLED(RELOC_LOADER)

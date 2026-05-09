@@ -174,6 +174,7 @@ pie_fixup_done:
 	/* Processor specific initialization */
 	bl	lowlevel_init
 
+slave_cpu_entry:
 #if defined(CONFIG_ARMV8_SPIN_TABLE) && !defined(CONFIG_XPL_BUILD)
 	branch_if_master x0, master_cpu
 	b	spin_table_secondary_jump
@@ -206,6 +207,12 @@ slave_cpu:
 master_cpu:
 	msr	SPSel, #1		/* make sure we use SP_ELx */
 	bl	_main
+
+/*-----------------------------------------------------------------------*/
+
+.globl  _start_secondary_cpus
+_start_secondary_cpus:
+	b	slave_cpu_entry
 
 /*-----------------------------------------------------------------------*/
 
