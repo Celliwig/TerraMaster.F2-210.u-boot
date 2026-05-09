@@ -27,6 +27,11 @@
 		serial0 = &uart0;
 	};
 
+	psci {
+		compatible = "arm,psci-0.2";
+		method = "smc";
+	};
+
 	pinctrl@9801A000 {
 		pinctrl-names = "default";
 		pinctrl-0 = <&sdcard_pins_low>,
