@@ -47,7 +47,8 @@ int fdt_psci(void *fdt)
 		 * individual cpu nodes, hopefully some of the nodes are
 		 * processed correctly and those will boot
 		 */
-		fdt_setprop_string(fdt, tmp, "enable-method", "psci");
+// Celliwig: disable CPU enable method being PSCI
+//		fdt_setprop_string(fdt, tmp, "enable-method", "psci");
 	}
 
 	nodeoff = fdt_path_offset(fdt, "/psci");
