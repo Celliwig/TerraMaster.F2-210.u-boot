@@ -10,6 +10,7 @@ choice
 config TARGET_REALTEK_ARM_64BIT
 	bool "ARMv8, 64bit"
 	select ARM64
+	select GICV2
 	select BOARD_LATE_INIT
 	select SUPPORT_SPL
 
