@@ -18,10 +18,14 @@
 #include <virtio_types.h>
 #include <virtio.h>
 #include <asm-generic/gpio.h>
+#include <asm-generic/sections.h>
 
 #include <linux/delay.h>
 #include <linux/kernel.h>
 #include <linux/sizes.h>
+
+#include <rtk/rtd1295_cpu.h>
+
 
 #define RTK_SATA_PWRON_DELAY	100
 
@@ -155,6 +159,17 @@ static struct mm_region rtk_arm64_mem_map[] = {
 
 struct mm_region *mem_map = rtk_arm64_mem_map;
 #endif
+
+int board_early_init_r(void)
+{
+	dcache_disable();
+
+	/* Update secondary CPUs to use relocated spin section, then start them */
+	rtk_slave_cpu_init();
+	smp_kick_all_cpus();
+
+	return 0;
+}
 
 int board_late_init(void)
 {
