@@ -19,4 +19,7 @@
 #define GICD_BASE			0xff011000
 #define GICC_BASE			0xff012000
 
+/* Include SPI flash ROM IDs */
+#define CONFIG_SPI_FLASH_WINBOND
+
 #endif /* __CONFIG_H */

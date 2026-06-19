@@ -194,6 +194,14 @@ config ALTERA_QSPI
 	  NOR flash to parallel flash interface. Please find details on the
 	  "Embedded Peripherals IP User Guide" of Altera.
 
+config RTD129X_NOR_SFC
+	bool "Realtek RTD-129x NOR Serial Flash Controller"
+	depends on DM_MTD
+	select USE_SYS_MAX_FLASH_BANKS
+	help
+	  This enables access to a SPI flash ROM connected to the SFC
+	  of a Realtek RTD-126x SOC.
+
 config RENESAS_RPC_HF
 	bool "Renesas R-Car Gen3 RPC HyperFlash driver"
 	depends on RCAR_GEN3 && DM_MTD
