@@ -190,6 +190,20 @@
 		reg = <0x00 0x40000000>;
 	};
 
+	spi_sfc: flash-controller@9801A800 {
+		reg = <0x9801A800 0x2c>, <0x88100000 0x01000000>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+		compatible = "rtd129x,nor-sfc";
+		status = "okay";
+
+//		flash@0 {
+//			reg = < 0 >;
+//			compatible = "jedec,spi-nor";
+//			status = "disabled";
+//		};
+	};
+
 	reserved-memory {
 		#address-cells = <1>;
 		#size-cells = <1>;
