@@ -117,12 +117,12 @@ static int env_mtd_save(void)
 			continue;
 		}
 
-		ret = mtd_write(mtd_env, offset, mtd_env->writesize,
+		ret = mtd_write(mtd_env, offset, remaining,
 				&ret_len, tmp);
 		if (ret)
 			goto done;
 
-		offset += mtd_env->writesize;
+		offset += ret_len;
 		remaining -= ret_len;
 		tmp += ret_len;
 	}
