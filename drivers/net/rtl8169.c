@@ -39,8 +39,13 @@
  * 26 August 2006 Mihai Georgian <u-boot@linuxnotincluded.org.uk>
  * Modified to use le32_to_cpu and cpu_to_le32 properly
  */
+
+//#define R8169_IO_PCI					// If defined, use PCI(e) interface
+
+#include <clk.h>
 #include <cpu_func.h>
 #include <dm.h>
+#include <env.h>
 #include <errno.h>
 #include <log.h>
 #include <malloc.h>
@@ -48,7 +53,12 @@
 #include <net.h>
 #include <asm/cache.h>
 #include <asm/io.h>
+
+#ifdef R8169_IO_PCI
 #include <pci.h>
+#endif /* R8169_IO_PCI */
+
+#include <reset.h>
 #include <linux/delay.h>
 #include <linux/printk.h>
 
@@ -56,8 +66,10 @@
 #undef DEBUG_RTL8169_TX
 #undef DEBUG_RTL8169_RX
 
-#define drv_version "v1.5"
-#define drv_date "01-17-2004"
+//#define DEBUG_RTL8169 1
+
+#define drv_version	"v1.5"
+#define drv_date	"01-17-2004"
 
 static unsigned long ioaddr;
 
@@ -65,7 +77,7 @@ static unsigned long ioaddr;
 #define currticks()	get_timer(0)
 
 /* media options */
-#define MAX_UNITS 8
+#define MAX_UNITS	8
 static int media[MAX_UNITS] = { -1, -1, -1, -1, -1, -1, -1, -1 };
 
 /* MAC address length*/
@@ -74,26 +86,26 @@ static int media[MAX_UNITS] = { -1, -1, -1, -1, -1, -1, -1, -1 };
 /* max supported gigabit ethernet frame size -- must be at least (dev->mtu+14+4).*/
 #define MAX_ETH_FRAME_SIZE	1536
 
-#define TX_FIFO_THRESH 256	/* In bytes */
+#define TX_FIFO_THRESH		256	/* In bytes */
 
-#define RX_FIFO_THRESH	7	/* 7 means NO threshold, Rx buffer level before first PCI xfer.	 */
-#define RX_DMA_BURST	6	/* Maximum PCI burst, '6' is 1024 */
-#define TX_DMA_BURST	6	/* Maximum PCI burst, '6' is 1024 */
-#define EarlyTxThld	0x3F	/* 0x3F means NO early transmit */
-#define RxPacketMaxSize 0x0800	/* Maximum size supported is 16K-1 */
-#define InterFrameGap	0x03	/* 3 means InterFrameGap = the shortest one */
+#define RX_FIFO_THRESH		7	/* 7 means NO threshold, Rx buffer level before first PCI xfer.	 */
+#define RX_DMA_BURST		6	/* Maximum PCI burst, '6' is 1024 */
+#define TX_DMA_BURST		6	/* Maximum PCI burst, '6' is 1024 */
+#define EarlyTxThld		0x3F	/* 0x3F means NO early transmit */
+#define RxPacketMaxSize		0x0800	/* Maximum size supported is 16K-1 */
+#define InterFrameGap		0x03	/* 3 means InterFrameGap = the shortest one */
 
-#define NUM_TX_DESC	1	/* Number of Tx descriptor registers */
+#define NUM_TX_DESC		1	/* Number of Tx descriptor registers */
 #ifdef CONFIG_SYS_RX_ETH_BUFFER
-  #define NUM_RX_DESC	CONFIG_SYS_RX_ETH_BUFFER
+  #define NUM_RX_DESC		CONFIG_SYS_RX_ETH_BUFFER
 #else
-  #define NUM_RX_DESC	4	/* Number of Rx descriptor registers */
+  #define NUM_RX_DESC		4	/* Number of Rx descriptor registers */
 #endif
-#define RX_BUF_SIZE	1536	/* Rx Buffer size */
-#define RX_BUF_LEN	8192
+#define RX_BUF_SIZE		1536	/* Rx Buffer size */
+#define RX_BUF_LEN		8192
 
-#define RTL_MIN_IO_SIZE 0x80
-#define TX_TIMEOUT  (6*HZ)
+#define RTL_MIN_IO_SIZE		0x80
+#define TX_TIMEOUT		(6*HZ)
 
 /* write/read MMIO register. Notice: {read,write}[wl] do the necessary swapping */
 #define RTL_W8(reg, val8)	writeb((val8), (void *)(ioaddr + (reg)))
@@ -103,149 +115,193 @@ static int media[MAX_UNITS] = { -1, -1, -1, -1, -1, -1, -1, -1 };
 #define RTL_R16(reg)		readw((void *)(ioaddr + (reg)))
 #define RTL_R32(reg)		readl((void *)(ioaddr + (reg)))
 
+#ifdef R8169_IO_PCI
 #define bus_to_phys(a)	pci_mem_to_phys((pci_dev_t)(unsigned long)dev->priv, \
 	(pci_addr_t)(unsigned long)a)
 #define phys_to_bus(a)	pci_phys_to_mem((pci_dev_t)(unsigned long)dev->priv, \
 	(phys_addr_t)a)
+#endif /* R8169_IO_PCI */
 
 enum RTL8169_registers {
-	MAC0 = 0,		/* Ethernet hardware address. */
-	MAR0 = 8,		/* Multicast filter. */
-	TxDescStartAddrLow = 0x20,
-	TxDescStartAddrHigh = 0x24,
-	TxHDescStartAddrLow = 0x28,
-	TxHDescStartAddrHigh = 0x2c,
-	FLASH = 0x30,
-	ERSR = 0x36,
-	ChipCmd = 0x37,
-	TxPoll_8169 = 0x38,
-	IntrMask_8169 = 0x3C,
-	IntrStatus_8169 = 0x3E,
-	TxConfig = 0x40,
-	RxConfig = 0x44,
-	RxMissed = 0x4C,
-	Cfg9346 = 0x50,
-	Config0 = 0x51,
-	Config1 = 0x52,
-	Config2 = 0x53,
-	Config3 = 0x54,
-	Config4 = 0x55,
-	Config5 = 0x56,
-	MultiIntr = 0x5C,
-	PHYAR = 0x60,
-	TBICSR = 0x64,
-	TBI_ANAR = 0x68,
-	TBI_LPAR = 0x6A,
-	PHYstatus = 0x6C,
-	RxMaxSize = 0xDA,
-	CPlusCmd = 0xE0,
-	RxDescStartAddrLow = 0xE4,
-	RxDescStartAddrHigh = 0xE8,
-	EarlyTxThres = 0xEC,
-	FuncEvent = 0xF0,
-	FuncEventMask = 0xF4,
-	FuncPresetState = 0xF8,
-	FuncForceEvent = 0xFC,
+	MAC0			= 0,		/* Ethernet hardware address. */
+	MAR0			= 8,		/* Multicast filter. */
+	TxDescStartAddrLow	= 0x20,
+	TxDescStartAddrHigh	= 0x24,
+	TxHDescStartAddrLow	= 0x28,
+	TxHDescStartAddrHigh	= 0x2c,
+	FLASH			= 0x30,
+	ERSR			= 0x36,
+	ChipCmd			= 0x37,
+	TxPoll_8169		= 0x38,
+	IntrMask_8169		= 0x3C,
+	IntrStatus_8169		= 0x3E,
+	TxConfig		= 0x40,
+	RxConfig		= 0x44,
+	RxMissed		= 0x4C,
+	Cfg9346			= 0x50,
+	Config0			= 0x51,
+	Config1			= 0x52,
+	Config2			= 0x53,
+	Config3			= 0x54,
+	Config4			= 0x55,
+	Config5			= 0x56,
+	MultiIntr		= 0x5C,
+	PHYAR			= 0x60,
+	TBICSR			= 0x64,
+	TBI_ANAR		= 0x68,
+	TBI_LPAR		= 0x6A,
+	PHYstatus		= 0x6C,
+	RxMaxSize		= 0xDA,
+	CPlusCmd		= 0xE0,
+	RxDescStartAddrLow	= 0xE4,
+	RxDescStartAddrHigh	= 0xE8,
+	EarlyTxThres		= 0xEC,
+	FuncEvent		= 0xF0,
+	FuncEventMask		= 0xF4,
+	FuncPresetState		= 0xF8,
+	FuncForceEvent		= 0xFC,
+};
+
+enum rtl8168_registers {
+	LED_CTRL		= 0x18,
+	LED_FREQ		= 0x1a,
+	EEE_LED			= 0x1b,
+	ERIDR			= 0x70,
+	ERIAR			= 0x74,
+#define ERIAR_FLAG			0x80000000
+#define ERIAR_WRITE_CMD			0x80000000
+#define ERIAR_READ_CMD			0x00000000
+#define ERIAR_ADDR_BYTE_ALIGN		4
+#define ERIAR_TYPE_SHIFT		16
+#define ERIAR_EXGMAC			(0x00 << ERIAR_TYPE_SHIFT)
+#define ERIAR_MSIX			(0x01 << ERIAR_TYPE_SHIFT)
+#define ERIAR_ASF			(0x02 << ERIAR_TYPE_SHIFT)
+#define ERIAR_OOB			(0x02 << ERIAR_TYPE_SHIFT)
+#define ERIAR_MASK_SHIFT		12
+#define ERIAR_MASK_0001			(0x1 << ERIAR_MASK_SHIFT)
+#define ERIAR_MASK_0011			(0x3 << ERIAR_MASK_SHIFT)
+#define ERIAR_MASK_0100			(0x4 << ERIAR_MASK_SHIFT)
+#define ERIAR_MASK_0101			(0x5 << ERIAR_MASK_SHIFT)
+#define ERIAR_MASK_1111			(0xf << ERIAR_MASK_SHIFT)
+	EPHY_RXER_NUM		= 0x7c,
+	OCPDR			= 0xb0,			/* OCP GPHY access */
+#define OCPDR_WRITE_CMD			0x80000000
+#define OCPDR_READ_CMD			0x00000000
+#define OCPDR_REG_MASK			0x7f
+#define OCPDR_GPHY_REG_SHIFT		16
+#define OCPDR_DATA_MASK			0xffff
+	OCPAR			= 0xb4,
+#define OCPAR_FLAG			0x80000000
+#define OCPAR_GPHY_WRITE_CMD		0x8000f060
+#define OCPAR_GPHY_READ_CMD		0x0000f060
+	GPHY_OCP		= 0xb8,
+	RDSAR1			= 0xd0,			/* 8168c only. Undocumented on 8168dp */
+	MISC			= 0xf0,			/* 8168e only. */
+#define TXPLA_RST			(1 << 29)
+#define DISABLE_LAN_EN			(1 << 23)	/* Enable GPIO pin */
+#define PWM_EN				(1 << 22)
+#define RXDV_GATED_EN			(1 << 19)
+#define EARLY_TALLY_EN			(1 << 16)
 };
 
 enum RTL8125_registers {
-	IntrMask_8125 = 0x38,
-	IntrStatus_8125 = 0x3C,
-	TxPoll_8125 = 0x90,
+	IntrMask_8125		= 0x38,
+	IntrStatus_8125		= 0x3C,
+	TxPoll_8125		= 0x90,
 };
 
 enum RTL8169_register_content {
 	/*InterruptStatusBits */
-	SYSErr = 0x8000,
-	PCSTimeout = 0x4000,
-	SWInt = 0x0100,
-	TxDescUnavail = 0x80,
-	RxFIFOOver = 0x40,
-	RxUnderrun = 0x20,
-	RxOverflow = 0x10,
-	TxErr = 0x08,
-	TxOK = 0x04,
-	RxErr = 0x02,
-	RxOK = 0x01,
+	SYSErr			= 0x8000,
+	PCSTimeout		= 0x4000,
+	SWInt			= 0x0100,
+	TxDescUnavail		= 0x80,
+	RxFIFOOver		= 0x40,
+	RxUnderrun		= 0x20,
+	RxOverflow		= 0x10,
+	TxErr			= 0x08,
+	TxOK			= 0x04,
+	RxErr			= 0x02,
+	RxOK			= 0x01,
 
 	/*RxStatusDesc */
-	RxRES = 0x00200000,
-	RxCRC = 0x00080000,
-	RxRUNT = 0x00100000,
-	RxRWT = 0x00400000,
+	RxRES			= 0x00200000,
+	RxCRC			= 0x00080000,
+	RxRUNT			= 0x00100000,
+	RxRWT			= 0x00400000,
 
 	/*ChipCmdBits */
-	CmdReset = 0x10,
-	CmdRxEnb = 0x08,
-	CmdTxEnb = 0x04,
-	RxBufEmpty = 0x01,
+	CmdReset		= 0x10,
+	CmdRxEnb		= 0x08,
+	CmdTxEnb		= 0x04,
+	RxBufEmpty		= 0x01,
 
 	/*Cfg9346Bits */
-	Cfg9346_Lock = 0x00,
-	Cfg9346_Unlock = 0xC0,
+	Cfg9346_Lock		= 0x00,
+	Cfg9346_Unlock		= 0xC0,
 
 	/*rx_mode_bits */
-	AcceptErr = 0x20,
-	AcceptRunt = 0x10,
-	AcceptBroadcast = 0x08,
-	AcceptMulticast = 0x04,
-	AcceptMyPhys = 0x02,
-	AcceptAllPhys = 0x01,
+	AcceptErr		= 0x20,
+	AcceptRunt		= 0x10,
+	AcceptBroadcast		= 0x08,
+	AcceptMulticast		= 0x04,
+	AcceptMyPhys		= 0x02,
+	AcceptAllPhys		= 0x01,
 
 	/*RxConfigBits */
-	RxCfgFIFOShift = 13,
-	RxCfgDMAShift = 8,
+	RxCfgFIFOShift		= 13,
+	RxCfgDMAShift		= 8,
 
 	/*TxConfigBits */
-	TxInterFrameGapShift = 24,
-	TxDMAShift = 8,		/* DMA burst value (0-7) is shift this many bits */
+	TxInterFrameGapShift	= 24,
+	TxDMAShift		= 8,		/* DMA burst value (0-7) is shift this many bits */
 
 	/*rtl8169_PHYstatus */
-	TBI_Enable = 0x80,
-	TxFlowCtrl = 0x40,
-	RxFlowCtrl = 0x20,
-	_1000bpsF = 0x10,
-	_100bps = 0x08,
-	_10bps = 0x04,
-	LinkStatus = 0x02,
-	FullDup = 0x01,
+	TBI_Enable		= 0x80,
+	TxFlowCtrl		= 0x40,
+	RxFlowCtrl		= 0x20,
+	_1000bpsF		= 0x10,
+	_100bps			= 0x08,
+	_10bps			= 0x04,
+	LinkStatus		= 0x02,
+	FullDup			= 0x01,
 
 	/*GIGABIT_PHY_registers */
-	PHY_CTRL_REG = 0,
-	PHY_STAT_REG = 1,
-	PHY_AUTO_NEGO_REG = 4,
-	PHY_1000_CTRL_REG = 9,
+	PHY_CTRL_REG		= 0,
+	PHY_STAT_REG		= 1,
+	PHY_AUTO_NEGO_REG	= 4,
+	PHY_1000_CTRL_REG	= 9,
 
 	/*GIGABIT_PHY_REG_BIT */
-	PHY_Restart_Auto_Nego = 0x0200,
-	PHY_Enable_Auto_Nego = 0x1000,
+	PHY_Restart_Auto_Nego	= 0x0200,
+	PHY_Enable_Auto_Nego	= 0x1000,
 
 	/* PHY_STAT_REG = 1; */
-	PHY_Auto_Nego_Comp = 0x0020,
+	PHY_Auto_Nego_Comp	= 0x0020,
 
 	/* PHY_AUTO_NEGO_REG = 4; */
-	PHY_Cap_10_Half = 0x0020,
-	PHY_Cap_10_Full = 0x0040,
-	PHY_Cap_100_Half = 0x0080,
-	PHY_Cap_100_Full = 0x0100,
+	PHY_Cap_10_Half		= 0x0020,
+	PHY_Cap_10_Full		= 0x0040,
+	PHY_Cap_100_Half	= 0x0080,
+	PHY_Cap_100_Full	= 0x0100,
 
 	/* PHY_1000_CTRL_REG = 9; */
-	PHY_Cap_1000_Full = 0x0200,
+	PHY_Cap_1000_Full	= 0x0200,
 
-	PHY_Cap_Null = 0x0,
+	PHY_Cap_Null		= 0x0,
 
 	/*_MediaType*/
-	_10_Half = 0x01,
-	_10_Full = 0x02,
-	_100_Half = 0x04,
-	_100_Full = 0x08,
-	_1000_Full = 0x10,
+	_10_Half		= 0x01,
+	_10_Full		= 0x02,
+	_100_Half		= 0x04,
+	_100_Full		= 0x08,
+	_1000_Full		= 0x10,
 
 	/*_TBICSRBit*/
-	TBILinkOK = 0x02000000,
+	TBILinkOK		= 0x02000000,
 
 	/* FuncEvent/Misc */
-	RxDv_Gated_En = 0x80000,
+	RxDv_Gated_En		= 0x80000,
 };
 
 static struct {
@@ -253,9 +309,9 @@ static struct {
 	u8 version;		/* depend on RTL8169 docs */
 	u32 RxConfigMask;	/* should clear the bits supported by this chip */
 } rtl_chip_info[] = {
-	{"RTL-8169", 0x00, 0xff7e1880,},
-	{"RTL-8169", 0x04, 0xff7e1880,},
-	{"RTL-8169", 0x00, 0xff7e1880,},
+	{"RTL-8169",		0x00, 0xff7e1880,},
+	{"RTL-8169",		0x04, 0xff7e1880,},
+	{"RTL-8169",		0x00, 0xff7e1880,},
 	{"RTL-8169s/8110s",	0x02, 0xff7e1880,},
 	{"RTL-8169s/8110s",	0x04, 0xff7e1880,},
 	{"RTL-8169sb/8110sb",	0x10, 0xff7e1880,},
@@ -268,29 +324,30 @@ static struct {
 	{"RTL-8168/8111g",	0x4c, 0xff7e1880,},
 	{"RTL-8101e",		0x34, 0xff7e1880,},
 	{"RTL-8100e",		0x32, 0xff7e1880,},
+	{"RTL-8168x",		0x52, 0xff7e1880,},
 	{"RTL-8168h/8111h",	0x54, 0xff7e1880,},
 	{"RTL-8125B",		0x64, 0xff7e1880,},
 };
 
 enum _DescStatusBit {
-	OWNbit = 0x80000000,
-	EORbit = 0x40000000,
-	FSbit = 0x20000000,
-	LSbit = 0x10000000,
+	OWNbit			= 0x80000000,
+	EORbit			= 0x40000000,
+	FSbit			= 0x20000000,
+	LSbit			= 0x10000000,
 };
 
 struct TxDesc {
-	u32 status;
-	u32 vlan_tag;
-	u32 buf_addr;
-	u32 buf_Haddr;
+	u32	status;
+	u32	vlan_tag;
+	u32	buf_addr;
+	u32	buf_Haddr;
 };
 
 struct RxDesc {
-	u32 status;
-	u32 vlan_tag;
-	u32 buf_addr;
-	u32 buf_Haddr;
+	u32	status;
+	u32	vlan_tag;
+	u32	buf_addr;
+	u32	buf_Haddr;
 };
 
 static unsigned char rxdata[RX_BUF_LEN];
@@ -334,17 +391,18 @@ DEFINE_ALIGN_BUFFER(u8, txb, NUM_TX_DESC * RX_BUF_SIZE, RTL8169_ALIGN);
 DEFINE_ALIGN_BUFFER(u8, rxb, NUM_RX_DESC * RX_BUF_SIZE, RTL8169_ALIGN);
 
 struct rtl8169_private {
-	ulong iobase;
-	void *mmio_addr;	/* memory map physical address */
-	int chipset;
-	unsigned long cur_rx;	/* Index into the Rx descriptor buffer of next Rx pkt. */
-	unsigned long cur_tx;	/* Index into the Tx descriptor buffer of next Rx pkt. */
-	unsigned long dirty_tx;
-	struct TxDesc *TxDescArray;	/* Index of 256-alignment Tx Descriptor buffer */
-	struct RxDesc *RxDescArray;	/* Index of 256-alignment Rx Descriptor buffer */
-	unsigned char *RxBufferRings;	/* Index of Rx Buffer  */
-	unsigned char *RxBufferRing[NUM_RX_DESC];	/* Index of Rx Buffer array */
-	unsigned char *Tx_skbuff[NUM_TX_DESC];
+	ulong		iobase;
+	void		*mmio_addr;			/* memory map physical address */
+	u32		device_id;			/* PCI device ID, or equivalent from OF data */
+	int		chipset;
+	unsigned long	cur_rx;				/* Index into the Rx descriptor buffer of next Rx pkt. */
+	unsigned long	cur_tx;				/* Index into the Tx descriptor buffer of next Rx pkt. */
+	unsigned long	dirty_tx;
+	struct TxDesc	*TxDescArray;			/* Index of 256-alignment Tx Descriptor buffer */
+	struct RxDesc	*RxDescArray;			/* Index of 256-alignment Rx Descriptor buffer */
+	unsigned char	*RxBufferRings;			/* Index of Rx Buffer  */
+	unsigned char	*RxBufferRing[NUM_RX_DESC];	/* Index of Rx Buffer array */
+	unsigned char	*Tx_skbuff[NUM_TX_DESC];
 } tpx;
 
 static struct rtl8169_private *tpc;
@@ -352,6 +410,7 @@ static struct rtl8169_private *tpc;
 static const unsigned int rtl8169_rx_config =
     (RX_FIFO_THRESH << RxCfgFIFOShift) | (RX_DMA_BURST << RxCfgDMAShift);
 
+#ifdef R8169_IO_PCI
 static struct pci_device_id supported[] = {
 	{ PCI_DEVICE(PCI_VENDOR_ID_REALTEK, 0x8125) },
 	{ PCI_DEVICE(PCI_VENDOR_ID_REALTEK, 0x8161) },
@@ -360,6 +419,42 @@ static struct pci_device_id supported[] = {
 	{ PCI_DEVICE(PCI_VENDOR_ID_REALTEK, 0x8169) },
 	{}
 };
+#endif /* R8169_IO_PCI */
+
+bool rtl_ocp_reg_failure(u32 reg)
+{
+	if (reg & 0xffff0001) {
+		printf("%s: Invalid OCP reg: %x!\n", __func__, reg);
+		return true;
+	}
+	return false;
+}
+
+void r8168_mac_ocp_write(u32 reg, u32 data)
+{
+	if (rtl_ocp_reg_failure(reg))
+		return;
+
+	RTL_W32(OCPDR, OCPAR_FLAG | (reg << 15) | data);
+}
+
+u16 r8168_mac_ocp_read(u32 reg)
+{
+	if (rtl_ocp_reg_failure(reg))
+		return 0;
+
+	RTL_W32(OCPDR, reg << 15);
+
+	return RTL_R32(OCPDR);
+}
+
+void r8168_mac_ocp_modify(u32 reg, u16 mask, u16 set)
+{
+	u16 data;
+
+	data = r8168_mac_ocp_read(reg);
+	r8168_mac_ocp_write(reg, (data & ~mask) | set);
+}
 
 void mdio_write(int RegAddr, int value)
 {
@@ -424,7 +519,7 @@ static int rtl8169_init_board(unsigned long dev_iobase, const char *name)
 	for (i = ARRAY_SIZE(rtl_chip_info) - 1; i >= 0; i--){
 		if (tmp == rtl_chip_info[i].version) {
 			tpc->chipset = i;
-			goto match;
+			goto rtl8169_init_board_match;
 		}
 	}
 
@@ -434,7 +529,12 @@ static int rtl8169_init_board(unsigned long dev_iobase, const char *name)
 	printf("PCI device: TxConfig = 0x%lX\n", (unsigned long) RTL_R32(TxConfig));
 	tpc->chipset = 0;
 
-match:
+rtl8169_init_board_match:
+	/* SOC specific configuration */
+	tmp = (r8168_mac_ocp_read(0xea34) & ~(BIT(0) | BIT(1))) & 0xffff;
+	tmp |= BIT(1);								// set MII output
+	r8168_mac_ocp_write(0xea34, tmp);
+
 	return 0;
 }
 
@@ -528,7 +628,7 @@ static int rtl_recv_common(struct udevice *dev, unsigned long dev_iobase,
 	/* return true if there's an ethernet packet ready to read */
 	/* nic->packet should contain data on return */
 	/* nic->packetlen should contain length of data */
-	struct pci_child_plat *pplat = dev_get_parent_plat(dev);
+	struct rtl8169_private *priv = dev_get_priv(dev);
 	int cur_rx;
 	int length = 0;
 
@@ -555,10 +655,14 @@ static int rtl_recv_common(struct udevice *dev, unsigned long dev_iobase,
 			else
 				tpc->RxDescArray[cur_rx].status =
 					cpu_to_le32(OWNbit + RX_BUF_SIZE);
+#ifdef R8169_IO_PCI
 			tpc->RxDescArray[cur_rx].buf_addr = cpu_to_le32(
 				dm_pci_mem_to_phys(dev,
 					(pci_addr_t)(unsigned long)
 					tpc->RxBufferRing[cur_rx]));
+#else
+			tpc->RxDescArray[cur_rx].buf_addr = cpu_to_le32((u32)(unsigned long) tpc->RxBufferRing[cur_rx]);
+#endif /* R8169_IO_PCI */
 			rtl_flush_rx_desc(&tpc->RxDescArray[cur_rx]);
 			*packetp = rxdata;
 		} else {
@@ -572,7 +676,7 @@ static int rtl_recv_common(struct udevice *dev, unsigned long dev_iobase,
 	} else {
 		u32 IntrStatus = IntrStatus_8169;
 
-		if (pplat->device == 0x8125)
+		if (priv->device_id == 0x8125)
 			IntrStatus = IntrStatus_8125;
 		ushort sts = RTL_R8(IntrStatus);
 		RTL_W8(IntrStatus, sts & ~(TxErr | RxErr | SYSErr));
@@ -598,7 +702,7 @@ static int rtl_send_common(struct udevice *dev, unsigned long dev_iobase,
 {
 	/* send the packet to destination */
 
-	struct pci_child_plat *pplat = dev_get_parent_plat(dev);
+	struct rtl8169_private *priv = dev_get_priv(dev);
 	u32 to;
 	u8 *ptxb;
 	int entry = tpc->cur_tx % NUM_TX_DESC;
@@ -623,8 +727,12 @@ static int rtl_send_common(struct udevice *dev, unsigned long dev_iobase,
 	rtl_flush_buffer(ptxb, ALIGN(len, RTL8169_ALIGN));
 
 	tpc->TxDescArray[entry].buf_Haddr = 0;
+#ifdef R8169_IO_PCI
 	tpc->TxDescArray[entry].buf_addr = cpu_to_le32(
 		dm_pci_mem_to_phys(dev, (pci_addr_t)(unsigned long)ptxb));
+#else
+	tpc->TxDescArray[entry].buf_addr = cpu_to_le32((u32)(unsigned long) ptxb);
+#endif /* R8169_IO_PCI */
 	if (entry != (NUM_TX_DESC - 1)) {
 		tpc->TxDescArray[entry].status =
 			cpu_to_le32((OWNbit | FSbit | LSbit) |
@@ -635,7 +743,7 @@ static int rtl_send_common(struct udevice *dev, unsigned long dev_iobase,
 				    ((len > ETH_ZLEN) ? len : ETH_ZLEN));
 	}
 	rtl_flush_tx_desc(&tpc->TxDescArray[entry]);
-	if (pplat->device == 0x8125)
+	if (priv->device_id == 0x8125)
 		RTL_W8(TxPoll_8125, 0x1);	/* set polling bit */
 	else
 		RTL_W8(TxPoll_8169, 0x40);	/* set polling bit */
@@ -738,12 +846,19 @@ static void rtl8169_hw_start(struct udevice *dev)
 
 	tpc->cur_rx = 0;
 
+#ifdef R8169_IO_PCI
 	RTL_W32(TxDescStartAddrLow, dm_pci_mem_to_phys(dev,
 			(pci_addr_t)(unsigned long)tpc->TxDescArray));
 	RTL_W32(TxDescStartAddrHigh, (unsigned long)0);
 	RTL_W32(RxDescStartAddrLow, dm_pci_mem_to_phys(
 			dev, (pci_addr_t)(unsigned long)tpc->RxDescArray));
 	RTL_W32(RxDescStartAddrHigh, (unsigned long)0);
+#else
+	RTL_W32(TxDescStartAddrLow, (u32)(unsigned long) tpc->TxDescArray);
+	RTL_W32(TxDescStartAddrHigh, (unsigned long) 0);
+	RTL_W32(RxDescStartAddrLow, (u32)(unsigned long)tpc->RxDescArray);
+	RTL_W32(RxDescStartAddrHigh, (unsigned long)0);
+#endif /* R8169_IO_PCI */
 
 	/* RTL-8169sc/8110sc or later version */
 	if (tpc->chipset > 5)
@@ -792,8 +907,12 @@ static void rtl8169_init_ring(struct udevice *dev)
 				cpu_to_le32(OWNbit + RX_BUF_SIZE);
 
 		tpc->RxBufferRing[i] = &rxb[i * RX_BUF_SIZE];
+#ifdef R8169_IO_PCI
 		tpc->RxDescArray[i].buf_addr = cpu_to_le32(dm_pci_mem_to_phys(
 			dev, (pci_addr_t)(unsigned long)tpc->RxBufferRing[i]));
+#else
+		tpc->RxDescArray[i].buf_addr = cpu_to_le32((u32)(unsigned long)tpc->RxBufferRing[i]);
+#endif /* R8169_IO_PCI */
 		rtl_flush_rx_desc(&tpc->RxDescArray[i]);
 	}
 
@@ -846,7 +965,6 @@ static int rtl8169_eth_start(struct udevice *dev)
 static void rtl_halt_common(struct udevice *dev)
 {
 	struct rtl8169_private *priv = dev_get_priv(dev);
-	struct pci_child_plat *pplat = dev_get_parent_plat(dev);
 	int i;
 
 #ifdef DEBUG_RTL8169
@@ -859,7 +977,7 @@ static void rtl_halt_common(struct udevice *dev)
 	RTL_W8(ChipCmd, 0x00);
 
 	/* Disable interrupts by clearing the interrupt mask. */
-	if (pplat->device == 0x8125)
+	if (priv->device_id == 0x8125)
 		RTL_W16(IntrMask_8125, 0x0000);
 	else
 		RTL_W16(IntrMask_8169, 0x0000);
@@ -901,7 +1019,8 @@ static int rtl_init(unsigned long dev_ioaddr, const char *name,
 		    unsigned char *enetaddr)
 {
 	static int board_idx = -1;
-	int i, rc;
+	char enetaddr_valid = 0;
+	int i, rc, ret;
 	int option = -1, Cap10_100 = 0, Cap1000 = 0;
 
 #ifdef DEBUG_RTL8169
@@ -919,20 +1038,31 @@ static int rtl_init(unsigned long dev_ioaddr, const char *name,
 		return rc;
 
 	/* Get MAC address.  FIXME: read EEPROM */
-	for (i = 0; i < MAC_ADDR_LEN; i++)
+	for (i = 0; i < MAC_ADDR_LEN; i++) {
 		enetaddr[i] = RTL_R8(MAC0 + i);
+		enetaddr_valid |= enetaddr[i];
+	}
+
+	/* Check whether there is valid MAC */
+	if (!enetaddr_valid) {
+		/* No valid MAC, so load from environment variable */
+		ret = eth_env_get_enetaddr("ethaddr", enetaddr);
+
+		if (!ret) {
+			printf("dc2114x: Err: please set a valid MAC address\n");
+			return -EINVAL;
+		}
+	}
 
 #ifdef DEBUG_RTL8169
-	printf("chipset = %d\n", tpc->chipset);
-	printf("MAC Address");
+	printf("%s: Detected chipset: %s\n", name, rtl_chip_info[tpc->chipset].name);
+	printf("%s: MAC Address", name);
 	for (i = 0; i < MAC_ADDR_LEN; i++)
 		printf(":%02x", enetaddr[i]);
 	putc('\n');
-#endif
 
-#ifdef DEBUG_RTL8169
 	/* Print out some hardware info */
-	printf("%s: at ioaddr 0x%lx\n", name, ioaddr);
+	printf("%s: I/O addr: 0x%lx\n", name, ioaddr);
 #endif
 
 	/* if TBI is not endbled */
@@ -974,8 +1104,7 @@ static int rtl_init(unsigned long dev_ioaddr, const char *name,
 			mdio_write(PHY_1000_CTRL_REG, Cap1000);
 		} else {
 #ifdef DEBUG_RTL8169
-			printf("%s: Auto-negotiation Enabled.\n",
-			       name);
+			printf("%s: Auto-negotiation Enabled.\n", name);
 #endif
 			/* enable 10/100 Full/Half Mode, leave PHY_AUTO_NEGO_REG bit4:0 unchanged */
 			mdio_write(PHY_AUTO_NEGO_REG,
@@ -988,7 +1117,7 @@ static int rtl_init(unsigned long dev_ioaddr, const char *name,
 
 		}
 
-		/* Enable auto-negotiation and restart auto-nigotiation */
+		/* Enable auto-negotiation and restart auto-negotiation */
 		mdio_write(PHY_CTRL_REG,
 			   PHY_Enable_Auto_Nego | PHY_Restart_Auto_Nego);
 		udelay(100);
@@ -1043,27 +1172,59 @@ static int rtl_init(unsigned long dev_ioaddr, const char *name,
 
 static int rtl8169_eth_probe(struct udevice *dev)
 {
-	struct pci_child_plat *pplat = dev_get_parent_plat(dev);
 	struct rtl8169_private *priv = dev_get_priv(dev);
 	struct eth_pdata *plat = dev_get_plat(dev);
+#ifdef R8169_IO_PCI
+	struct pci_child_plat *pplat = dev_get_parent_plat(dev);
 	int region;
+#else
+	struct clk_bulk clk_bulk;
+	struct reset_ctl_bulk *rst_bulk;
+#endif /* R8169_IO_PCI */
 	int ret;
 
+#ifdef R8169_IO_PCI
 	switch (pplat->device) {
-	case 0x8125:
-	case 0x8161:
-	case 0x8168:
-		region = 2;
-		break;
-	default:
-		region = 1;
-		break;
+		case 0x8125:
+		case 0x8161:
+		case 0x8168:
+			region = 2;
+			break;
+		default:
+			region = 1;
+			break;
 	}
 
+	/* Save device ID */
+	priv->device_id = pplat->device;
 	priv->iobase = (ulong)dm_pci_map_bar(dev,
 					     PCI_BASE_ADDRESS_0 + region * 4,
 					     0, 0,
 					     PCI_REGION_TYPE, PCI_REGION_MEM);
+#else
+	/* Get resets associated with NIC */
+	rst_bulk = devm_reset_bulk_get(dev);
+	if (!IS_ERR(rst_bulk)) {
+		printf("%s: resetting NIC...\n", __func__);
+		reset_assert_bulk(rst_bulk);
+		reset_deassert_bulk(rst_bulk);
+	} else {
+		printf("%s: failed to get resets: %d\n", __func__, rst_bulk);
+		return ret;
+	}
+	/* Get clocks associated with NIC */
+	ret = clk_get_bulk(dev, &clk_bulk);
+	if (!ret) {
+		clk_enable_bulk(&clk_bulk);
+	} else {
+		printf("%s: failed to get clocks: %d\n", __func__, ret);
+		return ret;
+	}
+
+	/* Save device ID */
+	priv->device_id = dev_get_driver_data(dev);
+	priv->iobase = (ulong) dev_read_addr_ptr(dev);
+#endif /* R8169_IO_PCI */
 
 	debug("rtl8169: REALTEK RTL8169 @0x%lx\n", priv->iobase);
 	ret = rtl_init(priv->iobase, dev->name, plat->enetaddr);
@@ -1089,26 +1250,29 @@ static int rtl8169_eth_probe(struct udevice *dev)
 }
 
 static const struct eth_ops rtl8169_eth_ops = {
-	.start	= rtl8169_eth_start,
-	.send	= rtl8169_eth_send,
-	.recv	= rtl8169_eth_recv,
-	.stop	= rtl8169_eth_stop,
-	.write_hwaddr = rtl8169_write_hwaddr,
+	.start		= rtl8169_eth_start,
+	.send		= rtl8169_eth_send,
+	.recv		= rtl8169_eth_recv,
+	.stop		= rtl8169_eth_stop,
+	.write_hwaddr	= rtl8169_write_hwaddr,
 };
 
 static const struct udevice_id rtl8169_eth_ids[] = {
-	{ .compatible = "realtek,rtl8169" },
+	{ .compatible = "Realtek,r8168", .data = 0x8168 },
+	{ .compatible = "realtek,rtl8169", .data = 0x8169 },
 	{ }
 };
 
 U_BOOT_DRIVER(eth_rtl8169) = {
-	.name	= "eth_rtl8169",
-	.id	= UCLASS_ETH,
-	.of_match = rtl8169_eth_ids,
-	.probe	= rtl8169_eth_probe,
-	.ops	= &rtl8169_eth_ops,
+	.name		= "eth_rtl8169",
+	.id		= UCLASS_ETH,
+	.of_match	= rtl8169_eth_ids,
+	.probe		= rtl8169_eth_probe,
+	.ops		= &rtl8169_eth_ops,
 	.priv_auto	= sizeof(struct rtl8169_private),
 	.plat_auto	= sizeof(struct eth_pdata),
 };
 
+#ifdef R8169_IO_PCI
 U_BOOT_PCI_DEVICE(eth_rtl8169, supported);
+#endif /* R8169_IO_PCI */
