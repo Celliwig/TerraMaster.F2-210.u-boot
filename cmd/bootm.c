@@ -238,19 +238,19 @@ U_BOOT_CMD(
 #if defined(CONFIG_CMD_BOOTD)
 int do_bootd(struct cmd_tbl *cmdtp, int flag, int argc, char *const argv[])
 {
-	return run_command(env_get("bootcmd"), flag);
+	return run_command(env_get("bootcmd.1"), flag);
 }
 
 U_BOOT_CMD(
 	boot,	1,	1,	do_bootd,
-	"boot default, i.e., run 'bootcmd'",
+	"boot default, i.e., run 'bootcmd.1'",
 	""
 );
 
 /* keep old command name "bootd" for backward compatibility */
 U_BOOT_CMD(
 	bootd, 1,	1,	do_bootd,
-	"boot default, i.e., run 'bootcmd'",
+	"boot default, i.e., run 'bootcmd.1'",
 	""
 );
 

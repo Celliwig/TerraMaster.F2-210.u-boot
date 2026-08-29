@@ -478,13 +478,13 @@ const char *bootdelay_process(void)
 
 #ifdef CONFIG_POST
 	if (gd->flags & GD_FLG_POSTFAIL) {
-		s = env_get("failbootcmd");
+		s = env_get("failbootcmd.1");
 	} else
 #endif /* CONFIG_POST */
 	if (bootcount_error())
-		s = env_get("altbootcmd");
+		s = env_get("altbootcmd.1");
 	else
-		s = env_get("bootcmd");
+		s = env_get("bootcmd.1");
 
 	if (IS_ENABLED(CONFIG_OF_CONTROL))
 		process_fdt_options();
@@ -495,7 +495,7 @@ const char *bootdelay_process(void)
 
 void autoboot_command(const char *s)
 {
-	debug("### main_loop: bootcmd=\"%s\"\n", s ? s : "<UNDEFINED>");
+	debug("### main_loop: bootcmd.1=\"%s\"\n", s ? s : "<UNDEFINED>");
 
 	if (s && (stored_bootdelay == -2 ||
 		 (stored_bootdelay != -1 && !abortboot(stored_bootdelay)))) {
