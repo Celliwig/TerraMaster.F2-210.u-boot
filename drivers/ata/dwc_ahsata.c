@@ -218,6 +218,8 @@ static int ahci_host_init(struct ahci_uc_priv *uc_priv, int clk)
 				pr_err("%s: port reset failed (0x%x)\n", __func__, tmp);
 				return -1;
 			}
+		} else {
+			pr_warn("%s: port not idle\n", __func__);
 		}
 
 		/* Initialise port */
@@ -280,7 +282,7 @@ static int ahci_host_init(struct ahci_uc_priv *uc_priv, int clk)
 		writel(DEF_PORT_IRQ, &port_mmio->ie);
 
 		/* Added delay to make initialisation more reliable */
-		udelay(500);
+		mdelay(100);
 		/* register linkup ports */
 		tmp = readl(&port_mmio->ssts);
 		debug("Port %d status: 0x%x\n", i, tmp);
