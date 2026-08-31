@@ -44,6 +44,9 @@ psci_features:
 	ldr	x2, =ARM_PSCI_1_1_FN64_SYSTEM_RESET2
 	cmp	x1, x2
 	beq	1f
+	ldr	x2, =ARM_PSCI_0_2_FN_SYSTEM_OFF
+	cmp	x1, x2
+	beq	1f
 
 	ldr	x0, =ARM_PSCI_RET_NI			/* Feature doesn't exist */
 	ret
@@ -59,6 +62,22 @@ psci_system_reset2_64:
 /* PSCI function: System Reset */
 .globl  psci_system_reset
 psci_system_reset:
+	/* Set reset reason */
+	movz	x2, #0x9800, lsl #16
+	movk	x2, #0x7640
+	movz	w3, #0xAABB, lsl #16
+	movk	w3, #0xCC00
+	str	w3, [x2]
+
+	/* Update Watchdog OE */
+	movz	x2, #0x9800, lsl #16
+	movk	x2, #0x76C4
+	movz	w3, #0x0
+	str	w3, [x2]
+
+/* PSCI function: System Power Off */
+.globl  psci_system_off
+psci_system_off:
 	/* Trigger watchdog reset */
 	movz	x2, #0x9800, lsl #16
 	movk	x2, #0x7680
