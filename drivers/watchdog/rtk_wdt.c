@@ -5,6 +5,7 @@
 
 #include <asm/io.h>
 #include <dm.h>
+#include <sysreset.h>
 #include <linux/delay.h>
 #include <wdt.h>
 
@@ -14,6 +15,8 @@
 #define RTK_WDT_REG_NMI			0x08
 #define RTK_WDT_REG_OVERFLOW		0x0C
 #define RTK_WDT_REG_RSTB_CNT		0x40
+#define RTK_WDT_REG_WDT_OE		0x44
+#define RTK_WDT_REG_REASON		-0x40
 
 #define RTK_WDT_CMD_RESET		0x01
 #define RTK_WDT_CMD_START		0xFF
@@ -63,6 +66,14 @@ static int rtk_wdt_expire_now(struct udevice *dev, ulong flags)
 {
 	struct rtk_wdt *wdt = dev_get_priv(dev);
 
+	if (flags == SYSRESET_POWER_OFF) {
+		/* Update WDT OE */
+		writel(0x1, wdt->reg + RTK_WDT_REG_WDT_OE);
+	} else {
+		/* Update WDT OE */
+		writel(0x0, wdt->reg + RTK_WDT_REG_WDT_OE);
+	}
+
 	writel(RTK_WDT_CMD_STOP, wdt->reg + RTK_WDT_REG_CTL);
 	writel(RTK_WDT_CMD_RESET, wdt->reg + RTK_WDT_REG_CNTR_RST);
 	writel(0x01, wdt->reg + RTK_WDT_REG_OVERFLOW);
@@ -78,6 +89,9 @@ static int rtk_wdt_probe(struct udevice *dev)
 	wdt->reg = dev_read_addr_ptr(dev);
 	if (!wdt->reg)
 		return -EINVAL;
+
+	/* Update reboot reason */
+	writel(0xAABBCC00, wdt->reg + RTK_WDT_REG_REASON);
 
 	return 0;
 }

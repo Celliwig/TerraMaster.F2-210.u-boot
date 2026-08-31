@@ -21,9 +21,10 @@ static int wdt_reboot_request(struct udevice *dev, enum sysreset_t type)
 	int ret;
 
 	switch (type) {
+	case SYSRESET_POWER_OFF:
 	case SYSRESET_COLD:
 	case SYSRESET_WARM:
-		ret = wdt_expire_now(plat->wdt, 0);
+		ret = wdt_expire_now(plat->wdt, type);
 		if (ret)
 			return ret;
 		break;
