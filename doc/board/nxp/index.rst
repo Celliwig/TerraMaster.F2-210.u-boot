@@ -17,8 +17,10 @@ NXP Semiconductors
    imx93_9x9_qsb
    imx93_11x11_evk
    imx93_frdm
+   imx95_frdm
    imx943_evk
    imx95_evk
+   imx952_evk
    imxrt1020-evk
    imxrt1050-evk
    imxrt1170-evk
@@ -29,3 +31,4 @@ NXP Semiconductors
    mx6ullevk
    rproc
    psb
+   quickboot

@@ -24,10 +24,7 @@
 #define SUNXI_NAND_H
 
 #include <linux/bitops.h>
-
-/* non compile-time field get/prep */
-#define field_get(_mask, _reg) (((_reg) & (_mask)) >> (ffs(_mask) - 1))
-#define field_prep(_mask, _val) (((_val) << (ffs(_mask) - 1)) & (_mask))
+#include <linux/bitfield.h>
 
 #define NFC_REG_CTL		0x0000
 #define NFC_REG_ST		0x0004
@@ -180,6 +177,9 @@
 #define NFC_SRAM_SIZE		1024
 
 #define NFC_MAX_CS		7
+
+/* On A10, the user data length register is 4 bytes */
+#define USER_DATA_SZ 4
 
 /*
  * NAND Controller capabilities structure: stores NAND controller capabilities

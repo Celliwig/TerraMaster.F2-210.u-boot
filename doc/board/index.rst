@@ -10,6 +10,7 @@ Board-specific doc
    actions/index
    advantech/index
    andestech/index
+   alliedtelesis/index
    allwinner/index
    amlogic/index
    anbernic/index
@@ -71,6 +72,7 @@ Board-specific doc
    theobroma-systems/index
    ti/index
    toradex/index
+   tq/index
    variscite/index
    wexler/index
    xen/index

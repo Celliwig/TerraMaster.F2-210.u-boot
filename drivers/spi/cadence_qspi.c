@@ -13,6 +13,7 @@
 #include <spi.h>
 #include <spi-mem.h>
 #include <dm/device_compat.h>
+#include <linux/delay.h>
 #include <linux/err.h>
 #include <linux/errno.h>
 #include <linux/io.h>
@@ -29,6 +30,8 @@
 /* Quirks */
 #define CQSPI_DISABLE_STIG_MODE		BIT(0)
 #define CQSPI_DMA_MODE			BIT(1)
+
+#define CQSPI_RESET_DELAY_US		10
 
 __weak int cadence_qspi_apb_dma_read(struct cadence_spi_priv *priv,
 				     const struct spi_mem_op *op)
@@ -254,8 +257,13 @@ static int cadence_spi_probe(struct udevice *bus)
 	}
 
 	priv->resets = devm_reset_bulk_get_optional(bus);
-	if (priv->resets)
-		reset_deassert_bulk(priv->resets);
+	if (priv->resets) {
+		ret = reset_reset_bulk(priv->resets, CQSPI_RESET_DELAY_US);
+		if (ret) {
+			dev_err(bus, "Failed to reset OSPI: %d\n", ret);
+			return ret;
+		}
+	}
 
 	if (!priv->qspi_is_init) {
 		cadence_qspi_apb_controller_init(priv);
