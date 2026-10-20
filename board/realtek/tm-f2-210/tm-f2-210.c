@@ -125,7 +125,7 @@ static struct mm_region rtk_arm64_mem_map[] = {
 		.virt = 0x00000000ULL,
 		.phys = 0x00000000ULL,
 		.size = 0x40000000ULL,
-		.attrs = PTE_BLOCK_MEMTYPE(MT_NORMAL) |
+		.attrs = PTE_BLOCK_MEMTYPE(MT_NORMAL_NC) |
 			 PTE_BLOCK_INNER_SHARE
 	}, {
 		/* Lowmem peripherals */
