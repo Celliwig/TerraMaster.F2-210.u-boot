@@ -27,6 +27,7 @@ int arch_setup_bdinfo(void)
 void arch_print_bdinfo(void)
 {
 	struct bd_info *bd = gd->bd;
+	uint64_t reg;
 
 	bdinfo_print_num_l("arch_number", bd->bi_arch_number);
 #ifdef CFG_SYS_MEM_RESERVE_SECURE
@@ -61,4 +62,8 @@ void arch_print_bdinfo(void)
 	printf("Early malloc usage: %x / %x\n", gd->malloc_ptr,
 	       CONFIG_VAL(SYS_MALLOC_F_LEN));
 #endif
+
+	/* Get current EL */
+	__asm__ volatile("mrs %0, CurrentEL\n" : "=r" (reg));
+	printf("CPU EL	= %u\n", (reg >> 2) & 0x3);
 }
