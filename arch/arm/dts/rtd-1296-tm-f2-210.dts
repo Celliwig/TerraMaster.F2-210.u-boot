@@ -27,10 +27,12 @@
 		serial0 = &uart0;
 	};
 
+#ifdef CONFIG_ARMV8_PSCI
 	psci {
 		compatible = "arm,psci-0.2";
 		method = "smc";
 	};
+#endif
 
 	pinctrl@9801A000 {
 		pinctrl-names = "default";
@@ -209,12 +211,14 @@
 		#size-cells = <1>;
 		ranges;
 
-		rbus@0 {
-			compatible = "rsvmem-remap";
-			save_remap_name = "rbus";
-			reg = <RBUS_BASE_PHYS RBUS_BASE_SIZE>;
-			rtk_rbus_barrier_flag;
-		};
+		//rbus@0 {
+		//	//compatible = "rsvmem-remap";
+		//	//save_remap_name = "rbus";
+		//	reg = <RBUS_BASE_PHYS RBUS_BASE_SIZE>;
+		//	//rtk_rbus_barrier_flag;
+		//	no-map;
+		//	reusable;
+		//};
 
 		common@0 {
 			compatible = "rsvmem-remap";
