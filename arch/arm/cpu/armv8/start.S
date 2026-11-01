@@ -58,6 +58,33 @@ reset:
 .globl	save_boot_params_ret
 save_boot_params_ret:
 
+	/*
+	 * Disable MMU & caching (taken from __asm_switch_ttbr (armv8/cache.S))
+	 */
+	bl	__asm_flush_dcache_all		/* Need to flush cache before disabling */
+	dsb	sy
+	/* x2 = SCTLR (alive throghout the function) */
+	switch_el x1, 3f, 2f, 1f
+3:	mrs	x0, sctlr_el3
+	b	0f
+2:	mrs	x0, sctlr_el2
+	b	0f
+1:	mrs	x0, sctlr_el1
+0:
+
+	/* Unset CR_M | CR_C | CR_I from SCTLR to disable all caches */
+	movn	x2, #(CR_M | CR_C | CR_I)
+	and	x0, x2, x0
+	switch_el x1, 3f, 2f, 1f
+3:	msr	sctlr_el3, x0
+	b	0f
+2:	msr	sctlr_el2, x0
+	b	0f
+1:	msr	sctlr_el1, x0
+0:	isb
+
+	bl	__asm_invalidate_tlb_all
+
 #if CONFIG_POSITION_INDEPENDENT && !defined(CONFIG_XPL_BUILD)
 	/* Verify that we're 4K aligned.  */
 	adr	x0, _start
@@ -113,33 +140,6 @@ pie_fixup_done:
 .macro	set_vbar, regname, reg
 .endm
 #endif
-
-	/*
-	 * Disable MMU & caching (taken from __asm_switch_ttbr (armv8/cache.S))
-	 */
-	bl	__asm_flush_dcache_all		/* Need to flush cache before disabling */
-	dsb	sy
-	/* x2 = SCTLR (alive throghout the function) */
-	switch_el x1, 3f, 2f, 1f
-3:	mrs	x0, sctlr_el3
-	b	0f
-2:	mrs	x0, sctlr_el2
-	b	0f
-1:	mrs	x0, sctlr_el1
-0:
-
-	/* Unset CR_M | CR_C | CR_I from SCTLR to disable all caches */
-	movn	x2, #(CR_M | CR_C | CR_I)
-	and	x0, x2, x0
-	switch_el x1, 3f, 2f, 1f
-3:	msr	sctlr_el3, x0
-	b	0f
-2:	msr	sctlr_el2, x0
-	b	0f
-1:	msr	sctlr_el1, x0
-0:	isb
-
-	bl	__asm_invalidate_tlb_all
 
 	/*
 	 * Could be EL3/EL2/EL1, Initial State:
