@@ -19,6 +19,7 @@
  */
 
 #include <efi_api.h>
+#include <asm/ptrace.h>
 
 static const efi_guid_t loaded_image_guid = EFI_LOADED_IMAGE_PROTOCOL_GUID;
 static const efi_guid_t device_path_to_text_protocol_guid =
@@ -98,6 +99,43 @@ static void uint2hex(u32 value, u16 **buf)
 	*buf = pos;
 }
 
+/*
+ * Issue the secure monitor call
+ *
+ * x0~x7: input arguments
+ * x0~x3: output arguments
+ */
+void smc_call(struct pt_regs *args)
+{
+	/* Bind explicit hardware registers to local variables */
+	register u64 r0 __asm__("x0") = args->regs[0];
+	register u64 r1 __asm__("x1") = args->regs[1];
+	register u64 r2 __asm__("x2") = args->regs[2];
+	register u64 r3 __asm__("x3") = args->regs[3];
+	register u64 r4 __asm__("x4") = args->regs[4];
+	register u64 r5 __asm__("x5") = args->regs[5];
+	register u64 r6 __asm__("x6") = args->regs[6];
+	register u64 r7 __asm__("x7") = args->regs[7];
+
+	__asm__ volatile(
+		"smc #0\n"
+		: "+r" (r0), "+r" (r1), "+r" (r2), "+r" (r3),
+		  "+r" (r4), "+r" (r5), "+r" (r6), "+r" (r7)
+		:
+		: "x8", "x9", "x10", "x11", "x12", "x13", "x14", "x15", "x16", "x17", "memory"
+	);
+
+	/* Feed values back out to structure */
+	args->regs[0] = r0;
+	args->regs[1] = r1;
+	args->regs[2] = r2;
+	args->regs[3] = r3;
+	args->regs[4] = r4;
+	args->regs[5] = r5;
+	args->regs[6] = r6;
+	args->regs[7] = r7;
+}
+
 /**
  * print_uefi_revision() - print UEFI revision number
  */
@@ -106,6 +144,7 @@ static void print_uefi_revision(void)
 	u16 rev[13] = {0};
 	u16 *buf = rev;
 	u16 digit;
+	u64 reg;
 
 	uint2dec(systable->hdr.revision >> 16, &buf);
 	*buf++ = '.';
@@ -131,6 +170,25 @@ static void print_uefi_revision(void)
 	buf = rev;
 	uint2hex(systable->fw_revision, &buf);
 	con_out->output_string(con_out, u"Firmware revision: ");
+	con_out->output_string(con_out, rev);
+	con_out->output_string(con_out, u"\r\n");
+
+	__asm__ volatile("mrs %0, CurrentEL\n" : "=r" (reg));
+	rev[0] = (u16) ((reg >> 2) & 0x3) + 0x30;
+	rev[1] = 0x0;
+	con_out->output_string(con_out, u"ARM Exception Level: ");
+	con_out->output_string(con_out, rev);
+	con_out->output_string(con_out, u"\r\n");
+
+	struct pt_regs smc_args;
+	memset(&smc_args, 0, sizeof(smc_args));
+	smc_args.regs[0] = 0x84000000;
+	smc_call(&smc_args);
+	buf = rev;
+	uint2dec((smc_args.regs[0] & 0xffff0000) >> 16, &buf);
+	*buf++ = '.';
+	uint2dec((smc_args.regs[0] & 0xffff), &buf);
+	con_out->output_string(con_out, u"PSCI version: v");
 	con_out->output_string(con_out, rev);
 	con_out->output_string(con_out, u"\r\n");
 }
