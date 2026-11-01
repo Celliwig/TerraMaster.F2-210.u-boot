@@ -164,24 +164,19 @@ int board_early_init_r(void)
 {
 	dcache_disable();
 
+#ifdef CONFIG_ARMV8_MULTIENTRY
 	/* Update secondary CPUs to use relocated spin section, then start them */
 	rtk_slave_cpu_init();
 	smp_kick_all_cpus();
+#endif
 
 	return 0;
 }
 
 int board_late_init(void)
 {
-//	/*
-//	 * Make sure virtio bus is enumerated so that peripherals
-//	 * on the virtio bus can be discovered by their drivers
-//	 */
-//	virtio_init();
-
-//	/* start usb so that usb keyboard can be used as input device */
-//	if (CONFIG_IS_ENABLED(USB_KEYBOARD))
-//		usb_init();
+	/* Ensure that PSCI is relocated, and EL3 VBAR updated */
+	armv8_setup_psci();
 
 	return 0;
 }
