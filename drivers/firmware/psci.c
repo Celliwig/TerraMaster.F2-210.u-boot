@@ -209,11 +209,6 @@ static int psci_probe(struct udevice *dev)
 {
 	const char *method;
 
-#if defined(CONFIG_ARM64)
-	if (current_el() == 3)
-		return -EINVAL;
-#endif
-
 	method = ofnode_read_string(dev_ofnode(dev), "method");
 	if (!method) {
 		pr_warn("missing \"method\" property\n");
@@ -228,6 +223,11 @@ static int psci_probe(struct udevice *dev)
 		pr_warn("invalid \"method\" property: %s\n", method);
 		return -EINVAL;
 	}
+
+#if defined(CONFIG_ARM64)
+	if (current_el() == 3)
+		return -EINVAL;
+#endif
 
 	return bind_smccc_features(dev, psci_method);
 }
