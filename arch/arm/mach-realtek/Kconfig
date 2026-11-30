@@ -13,6 +13,7 @@ config TARGET_REALTEK_ARM_64BIT
 	select GICV2
 	select BOARD_LATE_INIT
 	select SUPPORT_SPL
+	select ARM_ERRATA_855873
 
 endchoice
 
