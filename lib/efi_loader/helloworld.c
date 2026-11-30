@@ -180,6 +180,15 @@ static void print_uefi_revision(void)
 	con_out->output_string(con_out, rev);
 	con_out->output_string(con_out, u"\r\n");
 
+	__asm__ volatile("mrs %0, cptr_el2\n" : "=r" (reg));
+	con_out->output_string(con_out, u"FP Status: ");
+	if (reg & (1 << 10)) {
+		con_out->output_string(con_out, u"disabled");
+	} else {
+		con_out->output_string(con_out, u"enabled");
+	}
+	con_out->output_string(con_out, u"\r\n");
+
 	struct pt_regs smc_args;
 	memset(&smc_args, 0, sizeof(smc_args));
 	smc_args.regs[0] = 0x84000000;
