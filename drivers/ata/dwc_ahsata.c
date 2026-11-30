@@ -430,8 +430,10 @@ static int ahci_exec_ata_cmd(struct ahci_uc_priv *uc_priv, u8 port,
 		flush_cache((ulong)buf, buf_len);
 	}
 	ahci_fill_cmd_slot(pp, cmd_slot, opts);
-
 	flush_cache((ulong)(pp->cmd_slot), AHCI_PORT_PRIV_DMA_SZ);
+	/* FixMe: Celliwig */
+	//flush_dcache_all();
+	flush_cache((ulong)buf, buf_len);
 	writel_with_flush(1 << cmd_slot, &port_mmio->ci);
 
 	if (waiting_for_cmd_completed((u8 *)&port_mmio->ci, 10000,
@@ -439,8 +441,11 @@ static int ahci_exec_ata_cmd(struct ahci_uc_priv *uc_priv, u8 port,
 		printf("timeout exit!\n");
 		return -1;
 	}
+
 	invalidate_dcache_range((ulong)(pp->cmd_slot),
 				(ulong)(pp->cmd_slot) + AHCI_PORT_PRIV_DMA_SZ);
+	///* FixMe: Celliwig */
+	//invalidate_dcache_all();
 	debug("ahci_exec_ata_cmd: %d byte transferred.\n",
 	      pp->cmd_slot->status);
 	if (!is_write)
