@@ -98,6 +98,7 @@ In the firmware that shipped with my device there is a kernel image at 0x0026000
 I decided that as I was completely replacing the firmware, these could be removed.
 You first need to erase the SPI flash, using the command:
 ```
+rtkspi erase 0x00260000 0x800000
 ```
 Then download and write the new firmware using (in the old U-Boot):
 ```
@@ -144,7 +145,7 @@ mw.l 0x9800768C 0x202FBF00
 mw.l 0x98007680 0x000000FF
 ```
 
-### To enable the watchdog (120 seconds, 27000x1000x20=0xC11E7A00)
+### To enable the watchdog (120 seconds, 27000x1000x120=0xC11E7A00)
 ```
 mw.l 0x98007680 0x000000A5
 mw.l 0x98007684 0x00000001
