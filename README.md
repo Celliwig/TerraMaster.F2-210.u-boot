@@ -3,8 +3,8 @@
 
 ## Introduction
 This a U-boot port for the TerraMaster F2-210, though it should be usable on any RTD1296 board (with a suitable board config file).
-This is not a full port, it relies on the origianl U-boot to initialise several key components including DRAM controllers.
-So, DO NOT OVERWRITE THE ORIGIANL U-BOOT INSTALLATION!!!
+This is not a full port, it relies on the original U-boot to initialise several key components including DRAM controllers.
+So, <b>DO NOT OVERWRITE THE ORIGINAL U-BOOT INSTALLATION!!!</b>
 The question that then follows is why do it?
 The original U-Boot is old, U-Boot 2015.07, and lacking several key features.
 One of the missing features is the ability to boot from disk, which for a NAS is pretty poor.
