@@ -2,13 +2,20 @@
 
 
 ## Introduction
-This a U-boot port for the TerraMaster F2-210, though it should be usable on any RTD1296 board (with a suitable board config file).
-This is not a full port, it relies on the original U-boot to initialise several key components including DRAM controllers.
+This a U-boot port for the TerraMaster F2-210, though it should be usable on any RTD1296 board (with a suitable board config file / DTS).
+This is not a full port, it relies on the original U-boot to initialise several key components including DRAM controllers.</br>
 So, <b>DO NOT OVERWRITE THE ORIGINAL U-BOOT INSTALLATION!!!</b>
-The question that then follows is why do it?
+
+The question that then follows is why do it?</br>
 The original U-Boot is old, U-Boot 2015.07, and lacking several key features.
 One of the missing features is the ability to boot from disk, which for a NAS is pretty poor.
 Other features that I wanted include EFI and improved filesystem support.
+
+<b>Boilerplate:</br>
+This port has been created from the previously released BananaPi W2 U-boot & Linux source and experimentation only.</br>
+I have no access to the RTD129x reference manual, or any additional information on the F2-210.</br>
+While this functions on my device, I can not attest to it's suitability on any other system!!!</br>
+So, this is supplied entirely in good faith, with absolutely no warranty given or implied, so you use it at your own risk!!!</b>
 
 
 ## Supported features
@@ -29,13 +36,13 @@ Other features that I wanted include EFI and improved filesystem support.
 | Network		 | Partial		 | Requires original U-boot to initialise port first (2)	 |
 | Secondary CPUs	 | spin-table		 | Implemented generic 'spin-table' CPU release (3)		 |
 | PSCI			 | Basic		 | Implmented PSCI interface for shutdown/reset (4)		 |
-| EFI			 | In progress		 | EFI passes selftest, but fails to load GRUB proper (5)	 |
+| EFI			 | In Progress		 | EFI is generally working (5)	 |
 
 1. USB currently requires 'usb start' to be run in the original U-boot for the interfaces to be accessible.
 2. Very little code was implemented (comparatively), so believe that this is relying on the original U-boot to work.
-3. The Realtek kernel relies on their own 'spin-table' implementation which is incompatible with standard kernels. Implemented generic 'spin-table' as a replacement.
+3. The Realtek kernel relies on their own 'spin-table' implementation which is incompatible with standard kernels. Implemented generic 'spin-table' as a replacement (N.B. this is SoC revision dependent, and only tested on my system).
 4. Added EL3 PSCI interface (for the Linux kernel) with the basic power controls, reset & shutdown.
-5. Currently EFI passes built-in selftests, can load an EFI kernel, and even GRUB with no modules linked in. Faults when presented with a normal GRUB build however.
+5. Currently EFI passes built-in selftests, can load an EFI kernel, and GRUB can boot kernels. Looking to implement SecureBoot.
 
 
 ## Build
@@ -56,7 +63,10 @@ To start screen:
 ```
 screen <path_2_tty_device> 115200
 ```
-Then power on the device, and keep hitting 'Escape' until it drops you to a prompt: Realtek>
+Then power on the device, and keep hitting 'Escape' until it drops you to a prompt: 
+```
+Realtek>
+```
 Then:
 ```
 loady 0x02000000
@@ -85,7 +95,10 @@ Then run:
 ```
 go 0x02000000
 ```
-Which should start the newly built U-boot, resulting in a prompt: Celliwig>
+Which should start the newly built U-boot, resulting in a prompt: 
+```
+Celliwig>
+```
 At which point you can test out the functionality of the U-boot binary.
 
 
@@ -115,40 +128,3 @@ saveenv
 ```
 Resetting the device should then result in booting the new U-boot (chainload by the previous version).
 
-N.B. I found it useful to sanity check what I was doing by using the 'md5sum' and 'sha1sum' commands in the new U-Boot to make sure that when I was erasing/writing flash, I was not destroying important data, i.e. the original U-boot.
-U-Boot is running out of RAM, so it will continue to function if you accidently overwrite something in ROM, but you do need to replace it before resetting the device.
-This can be done using:
-```
-md5sum 0x88100000 0x00260000
-sha1sum 0x88100000 0x00260000
-```
-
-## Debugging
-It is useful when developing low level code to be able to easily reset a device if it's not functioning correctly, especially if you don't have the device next to you.
-Thankfully the RTD1296 has a built-in watchdog timer (SoCs generally do), but it is not enabled/exposed by the old U-boot firmware.
-This doesn't stop you from using it however, you just need to program it directly.
-To enable the watchdog manually for debugging purposes (the device will reset after the given timeout):
-
-### To enable the watchdog (5 seconds, 27000x1000x5=0x80BEFC0)
-```
-mw.l 0x98007680 0x000000A5
-mw.l 0x98007684 0x00000001
-mw.l 0x9800768C 0x080BEFC0
-mw.l 0x98007680 0x000000FF
-```
-
-### To enable the watchdog (20 seconds, 27000x1000x20=0x202FBF00)
-```
-mw.l 0x98007680 0x000000A5
-mw.l 0x98007684 0x00000001
-mw.l 0x9800768C 0x202FBF00
-mw.l 0x98007680 0x000000FF
-```
-
-### To enable the watchdog (120 seconds, 27000x1000x120=0xC11E7A00)
-```
-mw.l 0x98007680 0x000000A5
-mw.l 0x98007684 0x00000001
-mw.l 0x9800768C 0xC11E7A00
-mw.l 0x98007680 0x000000FF
-```
